@@ -1,97 +1,65 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# WordleApp
 
-# Getting Started
+A dictionary app: look up English words and keep a personal list of saved words, synced to your account. Built with Expo (SDK 58), Expo Router, and Firebase (Auth and Firestore).
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Requirements
 
-## Step 1: Start Metro
+- Node 22 or later
+- Android Studio with an Android SDK, and JDK 17
+- Xcode, for iOS builds
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+This app uses native modules (React Native Firebase and Google Sign-In), so it runs in a **development build**, not in Expo Go.
 
-To start the Metro dev server, run the following command from the root of your React Native project:
-
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
+## Setup
 
 ```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
+npm install
+cp .env.example .env.local   # then fill in EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
 ```
 
-### iOS
+Firebase is configured from native config files in the project root:
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+| Platform | File | Status |
+| --- | --- | --- |
+| Android | `google-services.json` | committed |
+| iOS | `GoogleService-Info.plist` | **must be added**: in the Firebase console, add an iOS app with bundle ID `com.wordleapp` and download the file here |
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+## Running
 
 ```sh
-bundle install
+npm run android   # npx expo run:android: builds and installs a dev build
+npm run ios       # npx expo run:ios
+npm start         # starts Metro for an installed dev build
 ```
 
-Then, and every time you update your native dependencies, run:
+`ios/` and `android/` are generated from `app.config.ts` by `npx expo prebuild` and are git-ignored. Don't edit them by hand; change `app.config.ts` or add a config plugin instead. `npm run prebuild` regenerates them from scratch.
 
-```sh
-bundle exec pod install
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Jest unit tests (`__tests__/`) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | `expo lint` |
+| `npx expo-doctor` | Check dependency versions and config |
+
+## Project layout
+
+```
+src/
+  app/            Expo Router routes (each file is a screen)
+    (auth)/       login, create-account (only reachable when signed out)
+    (tabs)/       search, saved, profile (only reachable when signed in)
+  screens/        Screen components used by the routes
+  components/     Shared UI components
+  store/          Redux Toolkit slices and sagas (to be replaced, see below)
+  lib/            Firebase and Google Sign-In setup
+  api/            Dictionary API and auth helpers
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+## Roadmap
 
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+1. ~~Move to Expo and Expo Router~~ (done)
+2. Replace Redux and redux-saga with Firebase auth context, TanStack Query, and Drizzle on SQLite
+3. Offline support: SQLite as the local store with two-way Firestore sync, and an MMKV-persisted query cache
+4. Swappable dictionary providers: Merriam-Webster as primary, dictionaryapi.dev as fallback, Datamuse suggestions, and lookups cached in SQLite

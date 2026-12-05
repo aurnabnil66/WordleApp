@@ -1,76 +1,101 @@
 import React, {useState} from 'react';
-import {TouchableOpacity, Text, Alert, Image} from 'react-native';
+import {ActivityIndicator, Image, Text, TouchableOpacity} from 'react-native';
 import {
   GoogleSignin,
   isErrorWithCode,
   statusCodes,
 } from '@react-native-google-signin/google-signin';
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import styles from './style';
+import {
+  GoogleAuthProvider,
+  signInWithCredential,
+} from '@react-native-firebase/auth';
 import {useDispatch} from 'react-redux';
+
+import {firebaseAuth} from '../../lib/firebase';
 import {loginSuccess} from '../../store/slices/userSlice';
-import ToastPopUp from '../../utils/ToastAndroid';
+import {syncSavedWordsRequest} from '../../store/slices/wordsSlice';
+import {authErrorMessage} from '../../utils/authErrors';
+import {showErrorToast, showSuccessToast} from '../../utils/toast';
+import {colors} from '../../theme/colors';
+import styles from './style';
 
 const GoogleSignInButton: React.FC = () => {
-  const [localUser, setLocalUser] = useState<null | FirebaseAuthTypes.User>(
-    null,
-  );
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const dispatch = useDispatch();
 
   const onGoogleButtonPress = async () => {
-    if (localUser) return;
+    if (isSigningIn) return;
+    setIsSigningIn(true);
 
     try {
-      await GoogleSignin.hasPlayServices({showPlayServicesUpdateDialog: true});
+      await GoogleSignin.hasPlayServices({
+        showPlayServicesUpdateDialog: true,
+      });
 
-      const {type, data} = await GoogleSignin.signIn();
-
-      if (type === 'success') {
-        const googleCredential = auth.GoogleAuthProvider.credential(
-          data.idToken,
-        );
-        const userCredential = await auth().signInWithCredential(
-          googleCredential,
-        );
-
-        const user = userCredential.user;
-        setLocalUser(user); // store only for internal rendering
-        dispatch(loginSuccess(user));
-        ToastPopUp('Login Successful');
+      const response = await GoogleSignin.signIn();
+      if (response.type !== 'success') {
+        // User closed the Google account picker: not an error.
+        return;
       }
+
+      const googleCredential = GoogleAuthProvider.credential(
+        response.data.idToken,
+      );
+      const {user} = await signInWithCredential(
+        firebaseAuth(),
+        googleCredential,
+      );
+
+      // Store only plain, serializable fields (the store is persisted).
+      dispatch(
+        loginSuccess({
+          uid: user.uid,
+          email: user.email,
+          fullName: user.displayName,
+        }),
+      );
+      dispatch(syncSavedWordsRequest());
+      showSuccessToast('Login successful');
     } catch (error) {
       if (isErrorWithCode(error)) {
         switch (error.code) {
-          case statusCodes.SIGN_IN_CANCELLED:
-            Alert.alert('Login cancelled');
-            break;
           case statusCodes.IN_PROGRESS:
-            Alert.alert('Login in progress');
-            break;
+            break; // a sign-in is already running
           case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
-            Alert.alert('Play services not available');
+            showErrorToast('Google Play services are not available.');
             break;
           default:
-            Alert.alert('Unknown error');
+            showErrorToast(authErrorMessage(error));
         }
       } else {
-        Alert.alert('Unexpected error occurred');
         console.error(error);
+        showErrorToast('Google sign-in failed. Please try again.');
       }
+    } finally {
+      setIsSigningIn(false);
     }
   };
 
-  const buttonTitle = localUser?.displayName
-    ? `Signed in as: ${localUser.displayName}`
-    : 'Continue with Google';
-
   return (
-    <TouchableOpacity style={styles.signInButton} onPress={onGoogleButtonPress}>
-      <Image
-        style={styles.googleLogoStyle}
-        source={require('../../assets/google_logo.png')}
-      />
-      <Text style={styles.signInButtonText}>{buttonTitle}</Text>
+    <TouchableOpacity
+      style={styles.signInButton}
+      onPress={onGoogleButtonPress}
+      disabled={isSigningIn}
+      accessibilityRole="button"
+      accessibilityLabel="Continue with Google"
+      accessibilityState={{busy: isSigningIn, disabled: isSigningIn}}>
+      {isSigningIn ? (
+        <ActivityIndicator color={colors.componentBackground} />
+      ) : (
+        <>
+          <Image
+            style={styles.googleLogoStyle}
+            source={require('../../assets/google_logo.png')}
+            accessibilityIgnoresInvertColors
+          />
+          <Text style={styles.signInButtonText}>Continue with Google</Text>
+        </>
+      )}
     </TouchableOpacity>
   );
 };

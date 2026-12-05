@@ -1,15 +1,15 @@
 import {FC, useState} from 'react';
-import {Image, Text, TouchableOpacity, View} from 'react-native';
+import {Text, TouchableOpacity, View} from 'react-native';
 import CustomSearchBox from '../../components/CustomSearchBox/CustomSearchBox';
 import styles from './style';
 import {ScrollView} from 'react-native-gesture-handler';
 import {ActivityIndicator, MD2Colors} from 'react-native-paper';
-import ToastPopUp from '../../utils/ToastAndroid';
-import {useDispatch} from 'react-redux';
+import {showToast, showSuccessToast} from '../../utils/toast';
+import {useDispatch, useSelector} from 'react-redux';
+import type {RootState} from '../../store/store';
 import {addWord} from '../../store/slices/wordsSlice';
 import {useSavedWordData} from '../../hooks/useSavedWordData';
 import {fetchWordData} from '../../api/FetchWordData';
-import {useUserData} from '../../hooks/useUserData';
 import {Grid, Row} from 'react-native-easy-grid';
 import CustomButton from '../../components/customButton/CustomButton';
 
@@ -20,25 +20,26 @@ const HomeScreen: FC = () => {
 
   const dispatch = useDispatch();
 
-  const {user} = useUserData();
+  const user = useSelector((state: RootState) => state.user.user);
 
   const {savedWords} = useSavedWordData();
 
   // Function to handle search
   const handleSearch = async () => {
     if (!searchQuery.trim()) {
-      ToastPopUp('Please enter at least one word');
+      showToast('Please enter a word');
       return;
     }
 
     setLoading(true);
-    const result = await fetchWordData(searchQuery);
+    const result = await fetchWordData(searchQuery.trim());
     setLoading(false);
 
     if (result) {
       setWordData(result);
     } else {
       setWordData(null);
+      showToast(`No definition found for "${searchQuery.trim()}"`);
     }
   };
 
@@ -48,19 +49,17 @@ const HomeScreen: FC = () => {
     const exists = savedWords.find((item: any) => item.word === wordData.word);
 
     if (exists) {
-      ToastPopUp(`"${wordData.word}" already exists in your saved words`);
+      showToast(`"${wordData.word}" is already in your saved words`);
     } else {
       dispatch(addWord(wordData));
-      ToastPopUp(`"${wordData.word}" saved to your words`);
+      showSuccessToast(`"${wordData.word}" saved to your words`);
     }
   };
 
   return (
     <Grid style={styles.mainGridStyle}>
       <Row style={styles.firstRowContainer}>
-        <Text style={{color: '#fff'}}>
-          Welcome, {user?.displayName ? user.displayName : ''}
-        </Text>
+        <Text style={{color: '#fff'}}>Welcome, {user?.fullName ?? ''}</Text>
       </Row>
       <Row style={styles.secondRowContainer}>
         {loading ? (
@@ -92,9 +91,7 @@ const HomeScreen: FC = () => {
                 </Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={() => handleSaveWord(wordData)}>
-                <Text style={{marginTop: 20, color: 'blue'}}>
-                  Save word to Firestore
-                </Text>
+                <Text style={{marginTop: 20, color: 'blue'}}>Save word</Text>
               </TouchableOpacity>
             </View>
           </ScrollView>
@@ -107,10 +104,6 @@ const HomeScreen: FC = () => {
               <Text style={styles.secondRowHeaderText2}>
                 Enter any word of your choice
               </Text>
-              {/* <Image
-                style={styles.headerImage}
-                source={require('../../assets/wordle_logo.png')}
-              /> */}
             </View>
 
             <View>

@@ -1,5 +1,15 @@
 import {call, put, takeLatest} from 'redux-saga/effects';
-import auth from '@react-native-firebase/auth';
+import type {PayloadAction} from '@reduxjs/toolkit';
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from '@react-native-firebase/auth';
+import {doc, serverTimestamp, setDoc} from '@react-native-firebase/firestore';
+
+import {firebaseAuth, firestoreDb} from '../../lib/firebase';
+import {authErrorMessage} from '../../utils/authErrors';
+import {showErrorToast, showSuccessToast} from '../../utils/toast';
 import {
   loginRequest,
   loginSuccess,
@@ -7,55 +17,69 @@ import {
   registerRequest,
   registerSuccess,
   registerFailure,
+  type LoginPayload,
+  type RegisterPayload,
 } from '../slices/userSlice';
-import firestore from '@react-native-firebase/firestore';
 import {syncSavedWordsSaga} from './wordSaga';
 
-function* loginUser(action: any): Generator<any, any, any> {
+function* loginUser(
+  action: PayloadAction<LoginPayload>,
+): Generator<any, void, any> {
   try {
     const {email, password} = action.payload;
-    const userCridential = yield auth().signInWithEmailAndPassword(
+    const credential = yield call(
+      signInWithEmailAndPassword,
+      firebaseAuth(),
       email,
       password,
     );
-    const user = {
-      uid: userCridential.user.uid,
-      email: userCridential.user.email,
-      fullName: userCridential.user.displayName,
-    };
-    yield put(loginSuccess(user));
+    yield put(
+      loginSuccess({
+        uid: credential.user.uid,
+        email: credential.user.email,
+        fullName: credential.user.displayName,
+      }),
+    );
+    showSuccessToast('Login successful');
     yield call(syncSavedWordsSaga); // to get the saved words from firestore
   } catch (error) {
-    yield put(loginFailure(error));
+    const message = authErrorMessage(error);
+    yield put(loginFailure(message));
+    showErrorToast(message);
   }
 }
 
-function* registerUser(action: any): Generator<any, any, any> {
+function* registerUser(
+  action: PayloadAction<RegisterPayload>,
+): Generator<any, void, any> {
   try {
-    const {email, password, fullName, mobile} = action.payload;
+    const {email, password, fullName} = action.payload;
 
-    const userCridential = yield auth().createUserWithEmailAndPassword(
+    const credential = yield call(
+      createUserWithEmailAndPassword,
+      firebaseAuth(),
       email,
       password,
     );
+    const user = credential.user;
 
-    const user = userCridential.user;
+    yield call(updateProfile, user, {displayName: fullName});
 
-    yield call([user, user.updateProfile], {
-      displayName: fullName,
-    });
+    // Profile document. Never store the password: Firebase Auth owns it.
+    yield call(() =>
+      setDoc(doc(firestoreDb(), 'users', user.uid), {
+        fullName,
+        email,
+        createdAt: serverTimestamp(),
+      }),
+    );
 
-    yield call([firestore().collection('users').doc(user.uid), 'set'], {
-      fullName,
-      mobile,
-      email,
-      password,
-      createdAt: firestore.Timestamp.now(),
-    });
-
-    yield put(registerSuccess({uid: user.uid, email, fullName, mobile}));
+    yield put(registerSuccess({uid: user.uid, email, fullName}));
+    showSuccessToast('Account created');
   } catch (error) {
-    yield put(registerFailure(error));
+    const message = authErrorMessage(error);
+    yield put(registerFailure(message));
+    showErrorToast(message);
   }
 }
 
@@ -64,13 +88,3 @@ export function* userSaga() {
   yield takeLatest(loginRequest.type, loginUser);
   yield takeLatest(registerRequest.type, registerUser);
 }
-
-// auth().signInWithEmailAndPassword() is an async function (it returns a Promise).
-// yield pauses the loginUser generator until Firebase returns the result (either success or error).
-// When Firebase resolves (success), userCridential gets the result.
-// If Firebase rejects (error), the try-catch block catches the error.
-
-// put is a Redux-Saga effect.
-// yield put() tells Redux-Saga to dispatch the loginSuccess action.
-// Redux sees the action and updates the store.
-// After put completes, the saga moves to the next line.

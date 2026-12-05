@@ -1,34 +1,30 @@
-import React, {FC, useEffect, useState} from 'react';
+import React, {FC, useEffect} from 'react';
 import {Text, TouchableOpacity, View, ScrollView} from 'react-native';
-import styles from './style';
+import {useRouter} from 'expo-router';
+import AntDesign from '@react-native-vector-icons/ant-design';
 import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from 'react-native-reanimated';
+import {Formik} from 'formik';
+import {Row, Grid} from 'react-native-easy-grid';
+import {useDispatch, useSelector} from 'react-redux';
+
 import CustomButton from '../../components/customButton/CustomButton';
 import CustomTextInput from '../../components/customTextInput/CustomTextInput';
-import {Formik} from 'formik';
-import {createAccountFormValidationSchema} from '../../schemas/createAccount.schema';
-import {Row, Grid} from 'react-native-easy-grid';
-import {useNavigation} from '@react-navigation/native';
 import GoogleSignInButton from '../../components/GoogleSignInButton/GoogleSignInButton';
-import AntDesign from 'react-native-vector-icons/AntDesign';
-import {colors} from '../../theme/colors';
-import {useDispatch} from 'react-redux';
+import {createAccountFormValidationSchema} from '../../schemas/createAccount.schema';
 import {registerRequest} from '../../store/slices/userSlice';
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {GoogleSignin} from '@react-native-google-signin/google-signin';
-import ToastPopUp from '../../utils/ToastAndroid';
-
-const AntDesignIcon = AntDesign as any;
+import type {RootState} from '../../store/store';
+import {colors} from '../../theme/colors';
+import styles from './style';
 
 const CreateAccount: FC = () => {
-  const [disable, setDisable] = useState(false);
-  const navigation = useNavigation();
-
-  const [user, setUser] = useState<FirebaseAuthTypes.User | null>();
-
+  const router = useRouter();
   const dispatch = useDispatch();
+  // The saga reports the result (toast). On success the user is signed in and
+  // the root layout's guard switches to the tabs; on failure isLoading resets.
+  const isLoading = useSelector((state: RootState) => state.user.isLoading);
 
   // keyboard movement animation
   const keyboard = useAnimatedKeyboard();
@@ -36,42 +32,29 @@ const CreateAccount: FC = () => {
     transform: [{translateY: -keyboard.height.value * 0.5}],
   }));
 
-  const handleSignUp = (values: any) => {
-    //console.log('Submitting form with values:', values);
-    setDisable(true);
+  useEffect(() => {
+    // Reset the keyboard animation height when returning to this screen
+    keyboard.height.set(0);
+  }, [keyboard]);
 
-    dispatch(registerRequest(values));
-
-    ToastPopUp('Account Created Successfully');
-
-    setTimeout(() => {
-      navigation.navigate('Login' as never);
-    }, 1000);
+  const handleSignUp = (values: {
+    fullName: string;
+    email: string;
+    password: string;
+    confirmPassword: string;
+  }) => {
+    dispatch(
+      registerRequest({
+        fullName: values.fullName.trim(),
+        email: values.email,
+        password: values.password,
+      }),
+    );
   };
 
   const handleGoToLogin = () => {
-    navigation.goBack();
+    router.back();
   };
-
-  function onAuthStatusChanged(user: FirebaseAuthTypes.User | null) {
-    setUser(user);
-  }
-
-  useEffect(() => {
-    const subscriber = auth().onAuthStateChanged(onAuthStatusChanged);
-
-    // Reset the keyboard animation height when returning to this screen
-    keyboard.height.value = 0;
-
-    return subscriber; // unsubscribe on unmount
-  }, []);
-
-  GoogleSignin.configure({
-    webClientId:
-      '688321464537-jpruj18euksimlimnu0jrpp8j9g820lt.apps.googleusercontent.com',
-    // Web Client ID from google-services.json
-    offlineAccess: true,
-  });
 
   return (
     <Grid style={styles.mainGridStyle}>
@@ -84,9 +67,13 @@ const CreateAccount: FC = () => {
             alignItems: 'center',
             gap: 5,
           }}>
-          <TouchableOpacity onPress={handleGoToLogin}>
-            <AntDesignIcon
-              name="arrowleft"
+          <TouchableOpacity
+            onPress={handleGoToLogin}
+            accessibilityRole="button"
+            accessibilityLabel="Back to login"
+            hitSlop={12}>
+            <AntDesign
+              name="arrow-left"
               size={28}
               color={colors.buttonAndSelection}
             />
@@ -119,7 +106,6 @@ const CreateAccount: FC = () => {
             <Formik
               initialValues={{
                 fullName: '',
-                mobile: '',
                 email: '',
                 password: '',
                 confirmPassword: '',
@@ -134,6 +120,9 @@ const CreateAccount: FC = () => {
                       placeholder="Full Name"
                       value={values.fullName}
                       onChangeText={handleChange('fullName')}
+                      autoCapitalize="words"
+                      autoComplete="name"
+                      textContentType="name"
                       isError={touched.fullName && !!errors.fullName}
                       errorText={touched.fullName ? errors.fullName : undefined}
                     />
@@ -144,26 +133,23 @@ const CreateAccount: FC = () => {
                       placeholder="Email"
                       value={values.email}
                       onChangeText={handleChange('email')}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoComplete="email"
+                      textContentType="emailAddress"
                       isError={touched.email && !!errors.email}
                       errorText={touched.email ? errors.email : undefined}
                     />
                   </View>
-                  {/* <View style={{marginTop: 24}}>
-                    <CustomTextInput
-                      label="Mobile Number"
-                      placeholder="Mobile Number"
-                      value={values.mobile}
-                      onChangeText={handleChange('mobile')}
-                      isError={touched.mobile && !!errors.mobile}
-                      errorText={touched.mobile ? errors.mobile : undefined}
-                    />
-                  </View> */}
                   <View style={{marginTop: 24}}>
                     <CustomTextInput
                       label="Password"
                       placeholder="Password"
                       value={values.password}
                       onChangeText={handleChange('password')}
+                      autoCapitalize="none"
+                      autoComplete="new-password"
+                      textContentType="newPassword"
                       showIcon
                       secureTextEntry
                       isError={touched.password && !!errors.password}
@@ -176,6 +162,9 @@ const CreateAccount: FC = () => {
                       placeholder="Confirm Password"
                       value={values.confirmPassword}
                       onChangeText={handleChange('confirmPassword')}
+                      autoCapitalize="none"
+                      autoComplete="new-password"
+                      textContentType="newPassword"
                       showIcon
                       secureTextEntry
                       isError={
@@ -192,8 +181,9 @@ const CreateAccount: FC = () => {
                   <View style={{marginTop: 40}}>
                     <CustomButton
                       text="Sign Up"
-                      onPress={handleSubmit}
-                      disabled={disable}></CustomButton>
+                      onPress={() => handleSubmit()}
+                      disabled={isLoading}
+                    />
                   </View>
                 </>
               )}
@@ -213,7 +203,10 @@ const CreateAccount: FC = () => {
                 <Text style={styles.alreadyHaveAccountText}>
                   Already have an account?
                 </Text>
-                <TouchableOpacity onPress={handleGoToLogin}>
+                <TouchableOpacity
+                  onPress={handleGoToLogin}
+                  accessibilityRole="link"
+                  hitSlop={12}>
                   <Text style={styles.signInText}>Sign in</Text>
                 </TouchableOpacity>
               </View>

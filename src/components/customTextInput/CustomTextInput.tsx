@@ -19,6 +19,10 @@ const CustomTextInput: FC<ICustomTextInputProps> = ({
   isError = false,
   errorText = '', // Add errorText prop
   activeBorderColor = colors.componentBackground, // Default active border color
+  keyboardType,
+  autoCapitalize,
+  autoComplete,
+  textContentType,
 }) => {
   const [isPasswordVisible, setPasswordVisible] = useState(secureTextEntry);
 
@@ -31,12 +35,19 @@ const CustomTextInput: FC<ICustomTextInputProps> = ({
         value={value}
         onChangeText={onChangeText}
         secureTextEntry={isPasswordVisible && secureTextEntry}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+        autoComplete={autoComplete}
+        textContentType={textContentType}
         right={
           showAffix ? (
             <TextInput.Affix text={affixText} />
           ) : showIcon ? (
             <TextInput.Icon
               icon={isPasswordVisible ? 'eye' : 'eye-off'}
+              accessibilityLabel={
+                isPasswordVisible ? 'Show password' : 'Hide password'
+              }
               onPress={() => {
                 if (onIconPress) {
                   onIconPress();

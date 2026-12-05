@@ -1,4 +1,5 @@
 import {createSlice, PayloadAction} from '@reduxjs/toolkit';
+import {logout} from './userSlice';
 
 interface Definition {
   definition: string;
@@ -65,6 +66,14 @@ const savedWordsSlice = createSlice({
     setLoading: (state, action: PayloadAction<boolean>) => {
       state.isLoading = action.payload;
     },
+  },
+  extraReducers: builder => {
+    // Saved words are persisted, so drop them on logout. Otherwise the next
+    // account to sign in on this device would briefly see them.
+    builder.addCase(logout, state => {
+      state.savedWords = [];
+      state.isLoading = false;
+    });
   },
 });
 

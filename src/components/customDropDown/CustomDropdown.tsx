@@ -1,5 +1,5 @@
 import React, {FC, useState} from 'react';
-import {Text, View} from 'react-native';
+import {Text} from 'react-native';
 import {Dropdown} from 'react-native-element-dropdown';
 import styles from './style';
 import {colors} from '../../theme/colors';

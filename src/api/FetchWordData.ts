@@ -1,7 +1,7 @@
 export const fetchWordData = async (word: string) => {
   try {
     const response = await fetch(
-      `https://api.dictionaryapi.dev/api/v2/entries/en/${word}`,
+      `https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`,
     );
     if (!response.ok) throw new Error('Word not found');
 

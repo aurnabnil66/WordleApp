@@ -1,5 +1,5 @@
 import React, {type FC, useEffect} from 'react';
-import {StatusBar, View} from 'react-native';
+import {View} from 'react-native';
 import Animated, {
   Easing,
   FadeInUp,
@@ -14,8 +14,6 @@ import Animated, {
 import styles from './style';
 
 import WordleLogo from '../../assets/wordle_logo';
-import {SafeAreaProvider} from 'react-native-safe-area-context';
-import {colors} from '../../theme/colors';
 
 const ANGLE = 10;
 const TIME = 100;
@@ -31,29 +29,27 @@ const SplashScreen: FC = () => {
   }));
 
   useEffect(() => {
-    rotation.value = withSequence(
-      // deviate left to start from -ANGLE
-      withTiming(-ANGLE, {duration: TIME / 2, easing: EASING}),
-      // wobble between -ANGLE and ANGLE 7 times
-      withRepeat(
-        withTiming(ANGLE, {
-          duration: TIME,
-          easing: EASING,
-        }),
-        7,
-        true,
+    rotation.set(
+      withSequence(
+        // deviate left to start from -ANGLE
+        withTiming(-ANGLE, {duration: TIME / 2, easing: EASING}),
+        // wobble between -ANGLE and ANGLE 7 times
+        withRepeat(
+          withTiming(ANGLE, {
+            duration: TIME,
+            easing: EASING,
+          }),
+          7,
+          true,
+        ),
+        // go back to 0 at the end
+        withTiming(0, {duration: TIME / 2, easing: EASING}),
       ),
-      // go back to 0 at the end
-      withTiming(0, {duration: TIME / 2, easing: EASING}),
     );
-  }, []);
+  }, [rotation]);
 
   return (
-    <SafeAreaProvider style={styles.container}>
-      <StatusBar
-        barStyle="light-content"
-        backgroundColor={colors.componentBackground}
-      />
+    <View style={styles.container}>
       <View style={styles.imageContainer}>
         <Animated.View style={[styles.imageContainer, scaleStyles]}>
           <WordleLogo />
@@ -71,7 +67,7 @@ const SplashScreen: FC = () => {
           Made With React Native
         </Animated.Text>
       </View>
-    </SafeAreaProvider>
+    </View>
   );
 };
 

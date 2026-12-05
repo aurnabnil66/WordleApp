@@ -22,8 +22,7 @@ export const logInFormValidationSchema = yup.object().shape({
           ? /^[a-z][a-z0-9._%+-]*@[a-z0-9.-]+\.[a-z]{2,}$/.test(value)
           : true, // Full email format validation as a fallback
     ),
-  password: yup
-    .string()
-    .required('Password is required')
-    .min(4, 'Password must contain at least 8 characters'),
+  // Only require a value here: Firebase checks the password itself, and
+  // accounts created under older rules may have shorter passwords.
+  password: yup.string().required('Password is required'),
 });

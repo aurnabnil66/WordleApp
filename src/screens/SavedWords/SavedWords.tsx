@@ -4,7 +4,6 @@ import {removeWord, syncSavedWordsRequest} from '../../store/slices/wordsSlice';
 import {RootState} from '../../store/store';
 import {Text, TouchableOpacity, View, ActivityIndicator} from 'react-native';
 import {FlatList} from 'react-native-gesture-handler';
-import auth from '@react-native-firebase/auth';
 
 const SavedWords: FC = () => {
   const dispatch = useDispatch();
@@ -13,23 +12,10 @@ const SavedWords: FC = () => {
     (state: RootState) => state.savedWords,
   );
 
-  // Sync saved words when component mounts or user changes
+  // Pull the latest saved words from Firestore when the tab opens. Login and
+  // logout already keep the list in step with the signed-in account.
   useEffect(() => {
-    const unsubscribe = auth().onAuthStateChanged(user => {
-      if (user) {
-        // User is signed in, sync their saved words
-        dispatch(syncSavedWordsRequest());
-      } else {
-        // User is signed out, clear saved words
-        // This will be handled in the saga
-        dispatch(syncSavedWordsRequest());
-      }
-    });
-
-    // Initial sync
     dispatch(syncSavedWordsRequest());
-
-    return () => unsubscribe();
   }, [dispatch]);
 
   const handleRemoveWord = (word: string) => {
@@ -92,6 +78,9 @@ const SavedWords: FC = () => {
             </View>
             <TouchableOpacity
               onPress={() => handleRemoveWord(item.word)}
+              accessibilityRole="button"
+              accessibilityLabel={`Delete ${item.word}`}
+              hitSlop={8}
               style={{
                 backgroundColor: '#ff4444',
                 paddingHorizontal: 12,

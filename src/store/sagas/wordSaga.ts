@@ -1,7 +1,17 @@
 import {takeEvery, call, put} from 'redux-saga/effects';
-import firestore from '@react-native-firebase/firestore';
-import auth from '@react-native-firebase/auth';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+} from '@react-native-firebase/firestore';
 import {PayloadAction} from '@reduxjs/toolkit';
+import {firestoreDb, getSignedInUser} from '../../lib/firebase';
 import {
   WordData,
   addWord,
@@ -10,30 +20,31 @@ import {
   setSavedWords, // New action we'll add to the slice
 } from '../slices/wordsSlice';
 
-// Helper to get current user
-function getCurrentUser() {
-  return auth().currentUser;
-}
-
 // Save word to Firestore
-function* handleAddWord(action: PayloadAction<WordData>): Generator {
+function* handleAddWord(
+  action: PayloadAction<WordData>,
+): Generator<any, void, any> {
   try {
-    const user = yield call(getCurrentUser);
+    const user = yield call(getSignedInUser);
     if (!user) return;
 
-    const wordRef = firestore()
-      .collection('users')
-      .doc(user.uid)
-      .collection('savedWords')
-      .doc(action.payload.word.toLowerCase());
+    const wordRef = doc(
+      firestoreDb(),
+      'users',
+      user.uid,
+      'savedWords',
+      action.payload.word.toLowerCase(),
+    );
 
-    const doc = yield call([wordRef, wordRef.get]);
+    const snapshot = yield call(getDoc, wordRef);
 
-    if (!doc.exists) {
-      yield call([wordRef, wordRef.set], {
-        ...action.payload,
-        createdAt: firestore.FieldValue.serverTimestamp(),
-      });
+    if (!snapshot.exists()) {
+      yield call(() =>
+        setDoc(wordRef, {
+          ...action.payload,
+          createdAt: serverTimestamp(),
+        }),
+      );
       console.log(`✅ Word "${action.payload.word}" saved to Firestore`);
     } else {
       console.log(`ℹ️ Word "${action.payload.word}" already exists`);
@@ -44,18 +55,22 @@ function* handleAddWord(action: PayloadAction<WordData>): Generator {
 }
 
 // Remove word from Firestore
-function* handleRemoveWord(action: PayloadAction<string>): Generator {
+function* handleRemoveWord(
+  action: PayloadAction<string>,
+): Generator<any, void, any> {
   try {
-    const user = yield call(getCurrentUser);
+    const user = yield call(getSignedInUser);
     if (!user) return;
 
-    const wordRef = firestore()
-      .collection('users')
-      .doc(user.uid)
-      .collection('savedWords')
-      .doc(action.payload.toLowerCase());
+    const wordRef = doc(
+      firestoreDb(),
+      'users',
+      user.uid,
+      'savedWords',
+      action.payload.toLowerCase(),
+    );
 
-    yield call([wordRef, wordRef.delete]);
+    yield call(deleteDoc, wordRef);
     console.log(`🗑️ Word "${action.payload}" removed from Firestore`);
   } catch (error) {
     console.error('❌ Failed to remove word:', error);
@@ -65,20 +80,19 @@ function* handleRemoveWord(action: PayloadAction<string>): Generator {
 // Sync/get saved words - Fixed version
 export function* syncSavedWordsSaga(): Generator<any, void, any> {
   try {
-    const user = yield call(getCurrentUser);
+    const user = yield call(getSignedInUser);
     if (!user) {
       // Clear words if no user is logged in
       yield put(clearWords());
       return;
     }
 
-    const snapshot = yield call(() =>
-      firestore()
-        .collection('users')
-        .doc(user.uid)
-        .collection('savedWords')
-        .orderBy('createdAt', 'desc') // Optional: order by creation time
-        .get(),
+    const snapshot = yield call(
+      getDocs,
+      query(
+        collection(firestoreDb(), 'users', user.uid, 'savedWords'),
+        orderBy('createdAt', 'desc'),
+      ),
     );
 
     const words: WordData[] = [];
@@ -101,7 +115,7 @@ export function* syncSavedWordsSaga(): Generator<any, void, any> {
 }
 
 // New saga to handle initial sync (call this when app starts or user logs in)
-function* handleSyncRequest(): Generator {
+function* handleSyncRequest(): Generator<any, void, any> {
   yield call(syncSavedWordsSaga);
 }
 

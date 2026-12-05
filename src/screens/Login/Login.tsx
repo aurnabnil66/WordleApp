@@ -1,31 +1,29 @@
-import React, {FC} from 'react';
-import auth, {FirebaseAuthTypes} from '@react-native-firebase/auth';
-import {GoogleSignin} from '@react-native-google-signin/google-signin';
-import {useEffect, useState} from 'react';
+import React, {FC, useEffect} from 'react';
 import {Text, TouchableOpacity, View, Image} from 'react-native';
-import GoogleSignInButton from '../../components/GoogleSignInButton/GoogleSignInButton';
-import CustomButton from '../../components/customButton/CustomButton';
-import CustomTextInput from '../../components/customTextInput/CustomTextInput';
+import {useRouter} from 'expo-router';
 import {Formik} from 'formik';
-import {logInFormValidationSchema} from '../../schemas/login.schema';
-import styles from './style';
 import {Row, Grid} from 'react-native-easy-grid';
 import Animated, {
   SlideInDown,
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from 'react-native-reanimated';
-import {useNavigation} from '@react-navigation/native';
-import {useDispatch} from 'react-redux';
-import {loginRequest} from '../../store/slices/userSlice';
-import ToastPopUp from '../../utils/ToastAndroid';
+import {useDispatch, useSelector} from 'react-redux';
+
+import GoogleSignInButton from '../../components/GoogleSignInButton/GoogleSignInButton';
+import CustomButton from '../../components/customButton/CustomButton';
+import CustomTextInput from '../../components/customTextInput/CustomTextInput';
+import {logInFormValidationSchema} from '../../schemas/login.schema';
+import {loginRequest, type LoginPayload} from '../../store/slices/userSlice';
+import type {RootState} from '../../store/store';
+import styles from './style';
 
 const Login: FC = () => {
-  const navigation = useNavigation();
-  const [user, setUser] = useState<FirebaseAuthTypes.User | null>();
-  const [disable, setDisable] = useState(false);
-
+  const router = useRouter();
   const dispatch = useDispatch();
+  // The saga reports the result (toast) and flips isLoading back off,
+  // so a failed login re-enables the button.
+  const isLoading = useSelector((state: RootState) => state.user.isLoading);
 
   // keyboard movement animation
   const keyboard = useAnimatedKeyboard();
@@ -33,37 +31,17 @@ const Login: FC = () => {
     transform: [{translateY: -keyboard.height.value * 0.5}],
   }));
 
-  function onAuthStatusChanged(user: FirebaseAuthTypes.User | null) {
-    setUser(user);
-  }
-
   useEffect(() => {
-    const subscriber = auth().onAuthStateChanged(onAuthStatusChanged);
-
     // Reset the keyboard animation height when returning to this screen
-    keyboard.height.value = 0;
+    keyboard.height.set(0);
+  }, [keyboard]);
 
-    return subscriber; // unsubscribe on unmount
-  }, []);
-
-  GoogleSignin.configure({
-    webClientId:
-      '688321464537-jpruj18euksimlimnu0jrpp8j9g820lt.apps.googleusercontent.com',
-    // Web Client ID from google-services.json
-    offlineAccess: true,
-  });
-
-  const handleLogin = (values: any) => {
-    //console.log(values);
-    setDisable(true);
-
+  const handleLogin = (values: LoginPayload) => {
     dispatch(loginRequest(values));
-
-    ToastPopUp('Login Successful');
   };
 
   const handleGoToSignUp = () => {
-    navigation.navigate('CreateAccount' as never);
+    router.push('/create-account');
   };
 
   return (
@@ -73,6 +51,9 @@ const Login: FC = () => {
         <Image
           style={styles.headerImage}
           source={require('../../assets/wordle_logo.png')}
+          accessibilityIgnoresInvertColors
+          accessible
+          accessibilityLabel="Wordle logo"
         />
       </Row>
 
@@ -102,6 +83,10 @@ const Login: FC = () => {
                     placeholder="Enter your email"
                     value={values.email}
                     onChangeText={handleChange('email')}
+                    keyboardType="email-address"
+                    autoCapitalize="none"
+                    autoComplete="email"
+                    textContentType="emailAddress"
                     isError={touched.email && !!errors.email}
                     errorText={touched.email ? errors.email : undefined}
                   />
@@ -112,6 +97,9 @@ const Login: FC = () => {
                     placeholder="Enter your password"
                     value={values.password}
                     onChangeText={handleChange('password')}
+                    autoCapitalize="none"
+                    autoComplete="current-password"
+                    textContentType="password"
                     showIcon
                     secureTextEntry
                     isError={touched.password && !!errors.password}
@@ -121,8 +109,9 @@ const Login: FC = () => {
                 <View style={{marginTop: 38}}>
                   <CustomButton
                     text="Login"
-                    onPress={handleSubmit}
-                    disabled={false}></CustomButton>
+                    onPress={() => handleSubmit()}
+                    disabled={isLoading}
+                  />
                 </View>
               </>
             )}
@@ -138,9 +127,13 @@ const Login: FC = () => {
           {/* Ask To Register */}
           <View style={styles.registerUserTextView}>
             <Text style={styles.doNotHaveAccountText}>
-              Don't have an account?
+              Don&apos;t have an account?
             </Text>
-            <TouchableOpacity onPress={handleGoToSignUp} disabled={disable}>
+            <TouchableOpacity
+              onPress={handleGoToSignUp}
+              disabled={isLoading}
+              accessibilityRole="link"
+              hitSlop={12}>
               <Text style={styles.signUpText}>Sign up</Text>
             </TouchableOpacity>
           </View>

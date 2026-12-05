@@ -1,5 +1,5 @@
-import React, {FC, useState} from 'react';
-import {Text, View} from 'react-native';
+import React, {FC} from 'react';
+import {View} from 'react-native';
 import {TextInput} from 'react-native-paper';
 import ICustomSearchBoxProps from '../../interfaces/ICustomSearchBoxProps';
 import {colors} from '../../theme/colors';
