@@ -8,23 +8,34 @@ import Animated, {
 } from 'react-native-reanimated';
 import {Formik} from 'formik';
 import {Row, Grid} from 'react-native-easy-grid';
-import {useDispatch, useSelector} from 'react-redux';
+import {useMutation} from '@tanstack/react-query';
 
 import CustomButton from '../../components/customButton/CustomButton';
 import CustomTextInput from '../../components/customTextInput/CustomTextInput';
 import GoogleSignInButton from '../../components/GoogleSignInButton/GoogleSignInButton';
 import {createAccountFormValidationSchema} from '../../schemas/createAccount.schema';
-import {registerRequest} from '../../store/slices/userSlice';
-import type {RootState} from '../../store/store';
+import {useAuth} from '../../features/auth/AuthProvider';
+import {registerWithEmail} from '../../features/auth/authApi';
+import {authErrorMessage} from '../../utils/authErrors';
+import {showErrorToast, showSuccessToast} from '../../utils/toast';
 import {colors} from '../../theme/colors';
 import styles from './style';
 
 const CreateAccount: FC = () => {
   const router = useRouter();
-  const dispatch = useDispatch();
-  // The saga reports the result (toast). On success the user is signed in and
-  // the root layout's guard switches to the tabs; on failure isLoading resets.
-  const isLoading = useSelector((state: RootState) => state.user.isLoading);
+  const {refreshUser} = useAuth();
+  // Creating the account signs the user in, so the root layout's guard
+  // switches to the tabs. Options-level callbacks still run after this screen
+  // unmounts, so the display name is refreshed once the profile is saved.
+  const register = useMutation({
+    mutationFn: registerWithEmail,
+    onSuccess: async () => {
+      await refreshUser();
+      showSuccessToast('Account created');
+    },
+    onError: error => showErrorToast(authErrorMessage(error)),
+  });
+  const isLoading = register.isPending;
 
   // keyboard movement animation
   const keyboard = useAnimatedKeyboard();
@@ -43,13 +54,11 @@ const CreateAccount: FC = () => {
     password: string;
     confirmPassword: string;
   }) => {
-    dispatch(
-      registerRequest({
-        fullName: values.fullName.trim(),
-        email: values.email,
-        password: values.password,
-      }),
-    );
+    register.mutate({
+      fullName: values.fullName.trim(),
+      email: values.email,
+      password: values.password,
+    });
   };
 
   const handleGoToLogin = () => {

@@ -1,29 +1,27 @@
-import {FC, useState} from 'react';
+import {FC} from 'react';
 import {ActivityIndicator, Pressable, Text, View} from 'react-native';
-import {useDispatch, useSelector} from 'react-redux';
+import {useMutation, useQueryClient} from '@tanstack/react-query';
 
-import {userLogout} from '../../api/FirebaseAuthUtils';
-import {logout} from '../../store/slices/userSlice';
-import type {RootState} from '../../store/store';
+import {useSignedInUser} from '../../features/auth/AuthProvider';
+import {signOutUser} from '../../features/auth/authApi';
 import {colors} from '../../theme/colors';
 import {showErrorToast, showToast} from '../../utils/toast';
 
 const UserProfile: FC = () => {
-  const dispatch = useDispatch();
-  const user = useSelector((state: RootState) => state.user.user);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const user = useSignedInUser();
+  const queryClient = useQueryClient();
 
-  const handleLogout = async () => {
-    setIsLoggingOut(true);
-    try {
-      await userLogout();
-      dispatch(logout()); // the root layout's guard returns to the login screen
+  // The root layout's guard returns to the login screen once signed out.
+  const logout = useMutation({
+    mutationFn: signOutUser,
+    onSuccess: () => {
+      queryClient.clear();
       showToast('Logged out');
-    } catch {
-      showErrorToast('Logout failed. Please try again.');
-      setIsLoggingOut(false);
-    }
-  };
+    },
+    onError: () => showErrorToast('Logout failed. Please try again.'),
+  });
+  const isLoggingOut = logout.isPending;
+  const handleLogout = () => logout.mutate();
 
   return (
     <View
@@ -33,11 +31,13 @@ const UserProfile: FC = () => {
         alignItems: 'center',
         gap: 24,
       }}>
-      {user?.fullName ? (
-        <Text style={{fontWeight: 'bold', fontSize: 20}}>{user.fullName}</Text>
+      {user.displayName ? (
+        <Text style={{fontWeight: 'bold', fontSize: 20}}>
+          {user.displayName}
+        </Text>
       ) : null}
       <Text style={{fontWeight: 'bold', color: colors.primary, fontSize: 18}}>
-        {user?.email}
+        {user.email}
       </Text>
       <Pressable
         onPress={handleLogout}

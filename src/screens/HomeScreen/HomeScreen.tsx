@@ -1,100 +1,160 @@
 import {FC, useState} from 'react';
 import {Text, TouchableOpacity, View} from 'react-native';
-import CustomSearchBox from '../../components/CustomSearchBox/CustomSearchBox';
-import styles from './style';
 import {ScrollView} from 'react-native-gesture-handler';
 import {ActivityIndicator, MD2Colors} from 'react-native-paper';
-import {showToast, showSuccessToast} from '../../utils/toast';
-import {useDispatch, useSelector} from 'react-redux';
-import type {RootState} from '../../store/store';
-import {addWord} from '../../store/slices/wordsSlice';
-import {useSavedWordData} from '../../hooks/useSavedWordData';
-import {fetchWordData} from '../../api/FetchWordData';
 import {Grid, Row} from 'react-native-easy-grid';
+
 import CustomButton from '../../components/customButton/CustomButton';
+import CustomSearchBox from '../../components/CustomSearchBox/CustomSearchBox';
+import {useSignedInUser} from '../../features/auth/AuthProvider';
+import type {WordEntry} from '../../features/dictionary/types';
+import {useWordEntry} from '../../features/dictionary/useWordEntry';
+import {wordKey} from '../../features/savedWords/firestoreMapping';
+import {useSaveWord, useSavedWords} from '../../features/savedWords/hooks';
+import {showErrorToast, showSuccessToast, showToast} from '../../utils/toast';
+import styles from './style';
+
+const linkTextStyle = {marginTop: 20, color: 'blue'} as const;
 
 const HomeScreen: FC = () => {
+  const user = useSignedInUser();
   const [searchQuery, setSearchQuery] = useState('');
-  const [wordData, setWordData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
+  // The term the user last submitted; null shows the search form.
+  const [submittedTerm, setSubmittedTerm] = useState<string | null>(null);
 
-  const dispatch = useDispatch();
+  const entryQuery = useWordEntry(submittedTerm);
+  const {data: savedWords} = useSavedWords(user.uid);
+  const saveWord = useSaveWord(user.uid);
 
-  const user = useSelector((state: RootState) => state.user.user);
-
-  const {savedWords} = useSavedWordData();
-
-  // Function to handle search
-  const handleSearch = async () => {
-    if (!searchQuery.trim()) {
+  const handleSearch = () => {
+    const term = searchQuery.trim();
+    if (!term) {
       showToast('Please enter a word');
       return;
     }
-
-    setLoading(true);
-    const result = await fetchWordData(searchQuery.trim());
-    setLoading(false);
-
-    if (result) {
-      setWordData(result);
-    } else {
-      setWordData(null);
-      showToast(`No definition found for "${searchQuery.trim()}"`);
-    }
+    setSubmittedTerm(term);
   };
 
-  // Function to save word to Firestore
-  const handleSaveWord = (wordData: any) => {
-    // Check if word already exists or not
-    const exists = savedWords.find((item: any) => item.word === wordData.word);
+  const handleSearchAgain = () => setSubmittedTerm(null);
 
-    if (exists) {
-      showToast(`"${wordData.word}" is already in your saved words`);
-    } else {
-      dispatch(addWord(wordData));
-      showSuccessToast(`"${wordData.word}" saved to your words`);
+  const handleSaveWord = (entry: WordEntry) => {
+    const alreadySaved = savedWords.some(w => w.word === wordKey(entry.word));
+    if (alreadySaved) {
+      showToast(`"${entry.word}" is already in your saved words`);
+      return;
     }
+    saveWord.mutate(entry, {
+      onSuccess: () => showSuccessToast(`"${entry.word}" saved to your words`),
+      onError: () =>
+        showErrorToast(
+          `Couldn't save "${entry.word}". Check your connection and try again.`,
+        ),
+    });
+  };
+
+  const renderResult = () => {
+    if (entryQuery.isPending) {
+      return (
+        <ActivityIndicator
+          animating={true}
+          color={MD2Colors.red800}
+          size="large"
+          accessibilityLabel="Looking up word"
+        />
+      );
+    }
+
+    if (entryQuery.isError) {
+      return (
+        <View style={{alignItems: 'center', gap: 8}}>
+          <Text style={{fontSize: 16, fontWeight: 'bold'}}>
+            Couldn&apos;t look up &quot;{submittedTerm}&quot;
+          </Text>
+          <Text>Check your internet connection and try again.</Text>
+          <View style={{flexDirection: 'row', gap: 24}}>
+            <TouchableOpacity
+              onPress={() => entryQuery.refetch()}
+              accessibilityRole="button"
+              hitSlop={12}>
+              <Text style={linkTextStyle}>Try again</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={handleSearchAgain}
+              accessibilityRole="button"
+              hitSlop={12}>
+              <Text style={linkTextStyle}>Search another word</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      );
+    }
+
+    const entry = entryQuery.data;
+    if (!entry) {
+      return (
+        <View style={{alignItems: 'center', gap: 8}}>
+          <Text style={{fontSize: 16, fontWeight: 'bold'}}>
+            No definition found for &quot;{submittedTerm}&quot;
+          </Text>
+          <Text>Check the spelling, or try another word.</Text>
+          <TouchableOpacity
+            onPress={handleSearchAgain}
+            accessibilityRole="button"
+            hitSlop={12}>
+            <Text style={linkTextStyle}>Search another word</Text>
+          </TouchableOpacity>
+        </View>
+      );
+    }
+
+    const isSaved = savedWords.some(w => w.word === wordKey(entry.word));
+    return (
+      <ScrollView style={styles.scrollViewContainer}>
+        <Text style={{fontSize: 20, fontWeight: 'bold'}}>{entry.word}</Text>
+        {entry.phonetic ? (
+          <Text style={{color: 'gray'}}>{entry.phonetic}</Text>
+        ) : null}
+        {entry.meanings.map((meaning, index) => (
+          <View key={index} style={{marginVertical: 10}}>
+            <Text style={{fontStyle: 'italic'}}>{meaning.partOfSpeech}</Text>
+            {meaning.definitions.map((def, i) => (
+              <Text key={i}>• {def.definition}</Text>
+            ))}
+          </View>
+        ))}
+        <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
+          <TouchableOpacity
+            onPress={handleSearchAgain}
+            accessibilityRole="button"
+            hitSlop={12}>
+            <Text style={linkTextStyle}>Search another word</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => handleSaveWord(entry)}
+            disabled={isSaved || saveWord.isPending}
+            accessibilityRole="button"
+            accessibilityState={{
+              disabled: isSaved || saveWord.isPending,
+              busy: saveWord.isPending,
+            }}
+            hitSlop={12}>
+            <Text style={[linkTextStyle, isSaved && {color: 'gray'}]}>
+              {isSaved ? 'Saved' : saveWord.isPending ? 'Saving…' : 'Save word'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    );
   };
 
   return (
     <Grid style={styles.mainGridStyle}>
       <Row style={styles.firstRowContainer}>
-        <Text style={{color: '#fff'}}>Welcome, {user?.fullName ?? ''}</Text>
+        <Text style={{color: '#fff'}}>Welcome, {user.displayName ?? ''}</Text>
       </Row>
       <Row style={styles.secondRowContainer}>
-        {loading ? (
-          <ActivityIndicator
-            animating={true}
-            color={MD2Colors.red800}
-            size="large"
-          />
-        ) : wordData ? (
-          <ScrollView style={styles.scrollViewContainer}>
-            <Text style={{fontSize: 20, fontWeight: 'bold'}}>
-              {wordData.word}
-            </Text>
-            {wordData.meanings?.map((meaning: any, index: number) => (
-              <View key={index} style={{marginVertical: 10}}>
-                <Text style={{fontStyle: 'italic'}}>
-                  {meaning.partOfSpeech}
-                </Text>
-                {meaning.definitions?.map((def: any, i: number) => (
-                  <Text key={i}>• {def.definition}</Text>
-                ))}
-              </View>
-            ))}
-            <View
-              style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-              <TouchableOpacity onPress={() => setWordData(null)}>
-                <Text style={{marginTop: 20, color: 'blue'}}>
-                  Search another word
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity onPress={() => handleSaveWord(wordData)}>
-                <Text style={{marginTop: 20, color: 'blue'}}>Save word</Text>
-              </TouchableOpacity>
-            </View>
-          </ScrollView>
+        {submittedTerm !== null ? (
+          renderResult()
         ) : (
           <View>
             <View style={styles.secondRowHeaderPosition}>
@@ -116,10 +176,7 @@ const HomeScreen: FC = () => {
               />
             </View>
             <View style={{marginTop: 20}}>
-              <CustomButton
-                text="Search"
-                onPress={handleSearch}
-                disabled={false}></CustomButton>
+              <CustomButton text="Search" onPress={handleSearch} />
             </View>
           </View>
         )}

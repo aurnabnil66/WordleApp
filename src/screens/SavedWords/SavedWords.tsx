@@ -1,28 +1,37 @@
-import {FC, useEffect} from 'react';
-import {useDispatch, useSelector} from 'react-redux';
-import {removeWord, syncSavedWordsRequest} from '../../store/slices/wordsSlice';
-import {RootState} from '../../store/store';
-import {Text, TouchableOpacity, View, ActivityIndicator} from 'react-native';
+import {FC} from 'react';
+import {ActivityIndicator, Text, TouchableOpacity, View} from 'react-native';
 import {FlatList} from 'react-native-gesture-handler';
 
+import type {SavedWord} from '../../db/schema';
+import {useSignedInUser} from '../../features/auth/AuthProvider';
+import {
+  useRemoveWord,
+  useSavedWords,
+  useSavedWordsSync,
+} from '../../features/savedWords/hooks';
+import {showErrorToast} from '../../utils/toast';
+
 const SavedWords: FC = () => {
-  const dispatch = useDispatch();
+  const user = useSignedInUser();
+  // Rows come from SQLite and update live; the sync pulls Firestore into it.
+  // `updatedAt` stays undefined until SQLite has answered the first time, so
+  // an empty list before then means "not loaded yet", not "no words".
+  const {data: savedWords, updatedAt} = useSavedWords(user.uid);
+  const hasLoadedLocal = updatedAt !== undefined;
+  const sync = useSavedWordsSync(user.uid);
+  const removeWord = useRemoveWord(user.uid);
 
-  const {savedWords, isLoading} = useSelector(
-    (state: RootState) => state.savedWords,
-  );
-
-  // Pull the latest saved words from Firestore when the tab opens. Login and
-  // logout already keep the list in step with the signed-in account.
-  useEffect(() => {
-    dispatch(syncSavedWordsRequest());
-  }, [dispatch]);
-
-  const handleRemoveWord = (word: string) => {
-    dispatch(removeWord(word));
+  const handleRemoveWord = (row: SavedWord) => {
+    removeWord.mutate(row, {
+      onError: () =>
+        showErrorToast(
+          `Couldn't delete "${row.word}". Check your connection and try again.`,
+        ),
+    });
   };
 
-  if (isLoading) {
+  // Only block the screen on the very first load with nothing local to show.
+  if (!hasLoadedLocal || (savedWords.length === 0 && sync.isPending)) {
     return (
       <View style={{flex: 1, justifyContent: 'center', alignItems: 'center'}}>
         <ActivityIndicator size="large" color="blue" />
@@ -38,6 +47,16 @@ const SavedWords: FC = () => {
         <Text style={{fontSize: 12, color: 'gray'}}>
           Start searching for words to save them!
         </Text>
+        {sync.isError ? (
+          <TouchableOpacity
+            onPress={() => sync.refetch()}
+            accessibilityRole="button"
+            hitSlop={12}>
+            <Text style={{marginTop: 16, color: 'blue'}}>
+              Couldn&apos;t load your words. Try again
+            </Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -50,7 +69,9 @@ const SavedWords: FC = () => {
       <FlatList
         style={{width: '90%'}}
         data={savedWords}
-        keyExtractor={item => item.word.toLowerCase()}
+        keyExtractor={item => item.word}
+        refreshing={sync.isRefetching}
+        onRefresh={() => sync.refetch()}
         renderItem={({item}) => (
           <View
             style={{
@@ -77,7 +98,7 @@ const SavedWords: FC = () => {
               )}
             </View>
             <TouchableOpacity
-              onPress={() => handleRemoveWord(item.word)}
+              onPress={() => handleRemoveWord(item)}
               accessibilityRole="button"
               accessibilityLabel={`Delete ${item.word}`}
               hitSlop={8}

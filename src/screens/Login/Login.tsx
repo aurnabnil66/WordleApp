@@ -8,22 +8,30 @@ import Animated, {
   useAnimatedKeyboard,
   useAnimatedStyle,
 } from 'react-native-reanimated';
-import {useDispatch, useSelector} from 'react-redux';
+import {useMutation} from '@tanstack/react-query';
 
 import GoogleSignInButton from '../../components/GoogleSignInButton/GoogleSignInButton';
 import CustomButton from '../../components/customButton/CustomButton';
 import CustomTextInput from '../../components/customTextInput/CustomTextInput';
+import {
+  signInWithEmail,
+  type EmailCredentials,
+} from '../../features/auth/authApi';
 import {logInFormValidationSchema} from '../../schemas/login.schema';
-import {loginRequest, type LoginPayload} from '../../store/slices/userSlice';
-import type {RootState} from '../../store/store';
+import {authErrorMessage} from '../../utils/authErrors';
+import {showErrorToast, showSuccessToast} from '../../utils/toast';
 import styles from './style';
 
 const Login: FC = () => {
   const router = useRouter();
-  const dispatch = useDispatch();
-  // The saga reports the result (toast) and flips isLoading back off,
-  // so a failed login re-enables the button.
-  const isLoading = useSelector((state: RootState) => state.user.isLoading);
+  // On success the auth listener sees the new user and the root layout's
+  // guard switches to the tabs.
+  const login = useMutation({
+    mutationFn: signInWithEmail,
+    onSuccess: () => showSuccessToast('Login successful'),
+    onError: error => showErrorToast(authErrorMessage(error)),
+  });
+  const isLoading = login.isPending;
 
   // keyboard movement animation
   const keyboard = useAnimatedKeyboard();
@@ -36,8 +44,8 @@ const Login: FC = () => {
     keyboard.height.set(0);
   }, [keyboard]);
 
-  const handleLogin = (values: LoginPayload) => {
-    dispatch(loginRequest(values));
+  const handleLogin = (values: EmailCredentials) => {
+    login.mutate(values);
   };
 
   const handleGoToSignUp = () => {

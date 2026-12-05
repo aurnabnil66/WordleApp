@@ -47,19 +47,38 @@ npm start         # starts Metro for an installed dev build
 
 ```
 src/
-  app/            Expo Router routes (each file is a screen)
-    (auth)/       login, create-account (only reachable when signed out)
-    (tabs)/       search, saved, profile (only reachable when signed in)
-  screens/        Screen components used by the routes
-  components/     Shared UI components
-  store/          Redux Toolkit slices and sagas (to be replaced, see below)
-  lib/            Firebase and Google Sign-In setup
-  api/            Dictionary API and auth helpers
+  app/              Expo Router routes (each file is a screen)
+    (auth)/         login, create-account (only reachable when signed out)
+    (tabs)/         search, saved, profile (only reachable when signed in)
+  features/
+    auth/           AuthProvider (Firebase session as React context), sign-in/up/out
+    dictionary/     dictionary API client and TanStack Query hook
+    savedWords/     SQLite repository, Firestore mapping and hooks
+  db/               Drizzle schema, SQLite client and generated migrations
+  screens/          Screen components used by the routes
+  components/       Shared UI components
+  lib/              Firebase and Google Sign-In setup
 ```
+
+## Data
+
+- **Auth**: Firebase Auth is the source of truth, exposed through `AuthProvider` / `useAuth()`.
+- **Dictionary lookups**: TanStack Query (`useWordEntry`), cached for the session.
+- **Saved words**: stored per user in SQLite (Drizzle) and read with a live query, mirrored to Firestore at `users/{uid}/savedWords/{word}`. A save or delete applies locally right away and is rolled back if the Firestore write fails. The list is pulled from Firestore when the signed-in tabs open, and on pull-to-refresh.
+
+### Changing the database schema
+
+Edit `src/db/schema.ts`, then run:
+
+```sh
+npm run db:generate   # writes a new migration to src/db/migrations
+```
+
+Migrations run automatically at app start.
 
 ## Roadmap
 
 1. ~~Move to Expo and Expo Router~~ (done)
-2. Replace Redux and redux-saga with Firebase auth context, TanStack Query, and Drizzle on SQLite
-3. Offline support: SQLite as the local store with two-way Firestore sync, and an MMKV-persisted query cache
+2. ~~Replace Redux and redux-saga with Firebase auth context, TanStack Query, and Drizzle on SQLite~~ (done)
+3. Offline support: a queue of pending changes with two-way Firestore sync, and an MMKV-persisted query cache
 4. Swappable dictionary providers: Merriam-Webster as primary, dictionaryapi.dev as fallback, Datamuse suggestions, and lookups cached in SQLite
