@@ -70,9 +70,10 @@ yarn-error.log
 .env
 .env*.local
 
-# Ignore lock files
+# This project uses Bun: commit bun.lock, ignore other package managers' lockfiles
 package-lock.json
 yarn.lock
+pnpm-lock.yaml
 
 # Ignore editor directories and files
 .vscode/

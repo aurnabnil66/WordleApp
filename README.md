@@ -4,7 +4,8 @@ A dictionary app: look up English words and keep a personal list of saved words,
 
 ## Requirements
 
-- Node 22 or later
+- [Bun](https://bun.sh) 1.4 or later (package manager and script runner)
+- Node 22 or later (used by Expo, Metro and Jest under the hood)
 - Android Studio with an Android SDK, and JDK 17
 - Xcode, for iOS builds
 
@@ -13,7 +14,7 @@ This app uses native modules (React Native Firebase and Google Sign-In), so it r
 ## Setup
 
 ```sh
-npm install
+bun install
 cp .env.example .env.local   # then fill in EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
 ```
 
@@ -27,21 +28,22 @@ Firebase is configured from native config files in the project root:
 ## Running
 
 ```sh
-npm run android   # npx expo run:android: builds and installs a dev build
-npm run ios       # npx expo run:ios
-npm start         # starts Metro for an installed dev build
+bun run android   # expo run:android: builds and installs a dev build
+bun run ios       # expo run:ios
+bun run start     # starts Metro for an installed dev build
 ```
 
-`ios/` and `android/` are generated from `app.config.ts` by `npx expo prebuild` and are git-ignored. Don't edit them by hand; change `app.config.ts` or add a config plugin instead. `npm run prebuild` regenerates them from scratch.
+`ios/` and `android/` are generated from `app.config.ts` by `bunx expo prebuild` and are git-ignored. Don't edit them by hand; change `app.config.ts` or add a config plugin instead. `bun run prebuild` regenerates them from scratch.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Jest unit tests (`__tests__/`) |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run lint` | `expo lint` |
-| `npx expo-doctor` | Check dependency versions and config |
+| `bun run test` | Jest unit tests (`__tests__/`). Use `bun run test`, not `bun test`, which starts Bun's own test runner |
+| `bun run typecheck` | `tsc --noEmit` |
+| `bun run lint` | `expo lint` |
+| `bunx expo-doctor` | Check dependency versions and config |
+| `bunx expo install <pkg>` | Add a dependency at the version that matches the Expo SDK |
 
 ## Project layout
 
@@ -71,7 +73,7 @@ src/
 Edit `src/db/schema.ts`, then run:
 
 ```sh
-npm run db:generate   # writes a new migration to src/db/migrations
+bun run db:generate   # writes a new migration to src/db/migrations
 ```
 
 Migrations run automatically at app start.
