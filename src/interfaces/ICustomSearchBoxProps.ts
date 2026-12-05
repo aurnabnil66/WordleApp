@@ -4,8 +4,6 @@ interface ICustomSearchBoxProps {
   placeholder?: string;
   value: string;
   onChangeText: (text: string) => void;
-  showSearchIcon?: boolean;
-  onSearchPress?: () => void;
   activeBorderColor?: string;
   onSubmitEditing?: () => void;
 }

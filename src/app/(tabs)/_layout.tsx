@@ -18,7 +18,7 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.componentBackground,
-        tabBarInactiveTintColor: colors.dropdownPlaceholder,
+        tabBarInactiveTintColor: colors.mutedText,
         tabBarLabelStyle: {fontSize: 12},
         tabBarShowLabel: true,
         tabBarStyle: styles.tabBarStyle,
