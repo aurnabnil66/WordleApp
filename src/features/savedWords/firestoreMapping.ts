@@ -1,5 +1,5 @@
 import type {NewSavedWord} from '../../db/schema';
-import {toWordEntry} from '../dictionary/api';
+import {toWordEntry} from '../dictionary/providers/freeDictionary';
 import type {WordEntry} from '../dictionary/types';
 
 /** Firestore document ID and SQLite key for a word. */

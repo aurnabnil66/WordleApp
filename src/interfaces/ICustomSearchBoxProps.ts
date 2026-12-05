@@ -7,6 +7,7 @@ interface ICustomSearchBoxProps {
   showSearchIcon?: boolean;
   onSearchPress?: () => void;
   activeBorderColor?: string;
+  onSubmitEditing?: () => void;
 }
 
 export default ICustomSearchBoxProps;

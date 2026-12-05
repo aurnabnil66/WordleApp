@@ -6,11 +6,18 @@ import {Grid, Row} from 'react-native-easy-grid';
 
 import CustomButton from '../../components/customButton/CustomButton';
 import CustomSearchBox from '../../components/CustomSearchBox/CustomSearchBox';
+import DictionaryAttribution from '../../components/DictionaryAttribution/DictionaryAttribution';
 import {useSignedInUser} from '../../features/auth/AuthProvider';
+import {
+  MIN_SUGGESTION_LENGTH,
+  useSpellingSuggestions,
+  useWordLookup,
+  useWordSuggestions,
+} from '../../features/dictionary/hooks';
 import type {WordEntry} from '../../features/dictionary/types';
-import {useWordEntry} from '../../features/dictionary/useWordEntry';
 import {wordKey} from '../../features/savedWords/firestoreMapping';
 import {useSaveWord, useSavedWords} from '../../features/savedWords/hooks';
+import {colors} from '../../theme/colors';
 import {showErrorToast, showSuccessToast, showToast} from '../../utils/toast';
 import styles from './style';
 
@@ -22,16 +29,22 @@ const HomeScreen: FC = () => {
   // The term the user last submitted; null shows the search form.
   const [submittedTerm, setSubmittedTerm] = useState<string | null>(null);
 
-  const entryQuery = useWordEntry(submittedTerm);
+  const lookup = useWordLookup(submittedTerm);
+  const notFound = lookup.isSuccess && lookup.data === null;
+  const spelling = useSpellingSuggestions(submittedTerm, notFound);
+  const suggestions = useWordSuggestions(
+    submittedTerm === null ? searchQuery : '',
+  );
   const {data: savedWords} = useSavedWords(user.uid);
   const saveWord = useSaveWord(user.uid);
 
-  const handleSearch = () => {
-    const term = searchQuery.trim();
+  const searchFor = (word: string) => {
+    const term = word.trim();
     if (!term) {
       showToast('Please enter a word');
       return;
     }
+    setSearchQuery(term);
     setSubmittedTerm(term);
   };
 
@@ -52,8 +65,17 @@ const HomeScreen: FC = () => {
     });
   };
 
+  const searchAnotherLink = (
+    <TouchableOpacity
+      onPress={handleSearchAgain}
+      accessibilityRole="button"
+      hitSlop={12}>
+      <Text style={linkTextStyle}>Search another word</Text>
+    </TouchableOpacity>
+  );
+
   const renderResult = () => {
-    if (entryQuery.isPending) {
+    if (lookup.isPending) {
       return (
         <ActivityIndicator
           animating={true}
@@ -64,7 +86,7 @@ const HomeScreen: FC = () => {
       );
     }
 
-    if (entryQuery.isError) {
+    if (lookup.isError) {
       return (
         <View style={{alignItems: 'center', gap: 8}}>
           <Text style={{fontSize: 16, fontWeight: 'bold'}}>
@@ -73,40 +95,47 @@ const HomeScreen: FC = () => {
           <Text>Check your internet connection and try again.</Text>
           <View style={{flexDirection: 'row', gap: 24}}>
             <TouchableOpacity
-              onPress={() => entryQuery.refetch()}
+              onPress={() => lookup.refetch()}
               accessibilityRole="button"
               hitSlop={12}>
               <Text style={linkTextStyle}>Try again</Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              onPress={handleSearchAgain}
-              accessibilityRole="button"
-              hitSlop={12}>
-              <Text style={linkTextStyle}>Search another word</Text>
-            </TouchableOpacity>
+            {searchAnotherLink}
           </View>
         </View>
       );
     }
 
-    const entry = entryQuery.data;
-    if (!entry) {
+    if (!lookup.data) {
+      const candidates = spelling.data ?? [];
       return (
-        <View style={{alignItems: 'center', gap: 8}}>
+        <View style={{alignItems: 'center', gap: 8, paddingHorizontal: 16}}>
           <Text style={{fontSize: 16, fontWeight: 'bold'}}>
             No definition found for &quot;{submittedTerm}&quot;
           </Text>
-          <Text>Check the spelling, or try another word.</Text>
-          <TouchableOpacity
-            onPress={handleSearchAgain}
-            accessibilityRole="button"
-            hitSlop={12}>
-            <Text style={linkTextStyle}>Search another word</Text>
-          </TouchableOpacity>
+          {candidates.length > 0 ? (
+            <View style={{alignItems: 'center'}}>
+              <Text>Did you mean</Text>
+              {candidates.map(word => (
+                <TouchableOpacity
+                  key={word}
+                  onPress={() => searchFor(word)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Search for ${word}`}
+                  style={{minHeight: 44, justifyContent: 'center'}}>
+                  <Text style={{color: 'blue', fontSize: 16}}>{word}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <Text>Check the spelling, or try another word.</Text>
+          )}
+          {searchAnotherLink}
         </View>
       );
     }
 
+    const {entry, attribution} = lookup.data;
     const isSaved = savedWords.some(w => w.word === wordKey(entry.word));
     return (
       <ScrollView style={styles.scrollViewContainer}>
@@ -123,12 +152,7 @@ const HomeScreen: FC = () => {
           </View>
         ))}
         <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-          <TouchableOpacity
-            onPress={handleSearchAgain}
-            accessibilityRole="button"
-            hitSlop={12}>
-            <Text style={linkTextStyle}>Search another word</Text>
-          </TouchableOpacity>
+          {searchAnotherLink}
           <TouchableOpacity
             onPress={() => handleSaveWord(entry)}
             disabled={isSaved || saveWord.isPending}
@@ -143,9 +167,15 @@ const HomeScreen: FC = () => {
             </Text>
           </TouchableOpacity>
         </View>
+        <DictionaryAttribution attribution={attribution} />
       </ScrollView>
     );
   };
+
+  const visibleSuggestions =
+    searchQuery.trim().length >= MIN_SUGGESTION_LENGTH
+      ? (suggestions.data ?? [])
+      : [];
 
   return (
     <Grid style={styles.mainGridStyle}>
@@ -173,10 +203,41 @@ const HomeScreen: FC = () => {
                 placeholder="Search"
                 value={searchQuery}
                 onChangeText={setSearchQuery}
+                onSubmitEditing={() => searchFor(searchQuery)}
               />
             </View>
+            {visibleSuggestions.length > 0 ? (
+              <View
+                accessibilityRole="list"
+                accessibilityLabel="Suggestions"
+                style={{
+                  marginTop: 4,
+                  borderRadius: 8,
+                  backgroundColor: colors.appBackground,
+                  borderWidth: 1,
+                  borderColor: '#e0e0e0',
+                }}>
+                {visibleSuggestions.map(word => (
+                  <TouchableOpacity
+                    key={word}
+                    onPress={() => searchFor(word)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Search for ${word}`}
+                    style={{
+                      minHeight: 44,
+                      justifyContent: 'center',
+                      paddingHorizontal: 16,
+                    }}>
+                    <Text style={{fontSize: 16}}>{word}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
             <View style={{marginTop: 20}}>
-              <CustomButton text="Search" onPress={handleSearch} />
+              <CustomButton
+                text="Search"
+                onPress={() => searchFor(searchQuery)}
+              />
             </View>
           </View>
         )}

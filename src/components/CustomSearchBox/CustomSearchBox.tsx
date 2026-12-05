@@ -12,6 +12,7 @@ const CustomSearchBox: FC<ICustomSearchBoxProps> = ({
   value,
   onChangeText,
   activeBorderColor = colors.componentBackground, // Default active border color
+  onSubmitEditing,
 }) => {
   return (
     <View style={styles.container}>
@@ -21,6 +22,11 @@ const CustomSearchBox: FC<ICustomSearchBoxProps> = ({
         placeholder={placeholder}
         value={value}
         onChangeText={onChangeText}
+        onSubmitEditing={onSubmitEditing}
+        returnKeyType="search"
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel={label}
         style={[
           {
             backgroundColor: colors.appBackground,

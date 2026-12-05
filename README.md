@@ -52,7 +52,7 @@ src/
     (tabs)/         search, saved, profile (only reachable when signed in)
   features/
     auth/           AuthProvider (Firebase session as React context), sign-in/up/out
-    dictionary/     dictionary API client and TanStack Query hook
+    dictionary/     dictionary sources, lookup fallback chain and hooks
     savedWords/     SQLite repository, Firestore mapping and hooks
   db/               Drizzle schema, SQLite client and generated migrations
   screens/          Screen components used by the routes
@@ -63,7 +63,7 @@ src/
 ## Data
 
 - **Auth**: Firebase Auth is the source of truth, exposed through `AuthProvider` / `useAuth()`.
-- **Dictionary lookups**: TanStack Query (`useWordEntry`), cached for the session.
+- **Dictionary lookups**: TanStack Query (`useWordLookup`), cached for the session. See *Dictionary sources* below.
 - **Saved words**: stored per user in SQLite (Drizzle) and read with a live query, mirrored to Firestore at `users/{uid}/savedWords/{word}`. A save or delete applies locally right away and is rolled back if the Firestore write fails. The list is pulled from Firestore when the signed-in tabs open, and on pull-to-refresh.
 
 ### Changing the database schema
@@ -76,9 +76,23 @@ npm run db:generate   # writes a new migration to src/db/migrations
 
 Migrations run automatically at app start.
 
+## Dictionary sources
+
+All sources are free and need no API key.
+
+| Source | Used for | Notes |
+| --- | --- | --- |
+| [Free Dictionary API](https://dictionaryapi.dev) | definitions (tried first) | Structured entries with phonetics; data from Wiktionary |
+| [Wiktionary REST API](https://en.wiktionary.org/api/rest_v1/) `page/definition` | definitions (fallback) | Widest coverage, including recent slang. Wikimedia marks this endpoint experimental, so it is only a fallback |
+| [Wiktionary Action API](https://www.mediawiki.org/wiki/API:Opensearch) `opensearch` | autocomplete, "did you mean" | Stable MediaWiki API; `profile=fuzzy` for spelling suggestions |
+
+- Each source implements `DictionaryProvider` (`src/features/dictionary/types.ts`); `lookupWord` tries them in order (`src/features/dictionary/lookup.ts`).
+- Wiktionary content is CC BY-SA, so every definition shows a credit with links to the source page and license.
+- Wikimedia requires a descriptive User-Agent and rate-limits clients (HTTP 429). Set `EXPO_PUBLIC_WIKIMEDIA_CONTACT` so requests carry contact details. Lookups retry after a 429, honouring `Retry-After`.
+
 ## Roadmap
 
 1. ~~Move to Expo and Expo Router~~ (done)
 2. ~~Replace Redux and redux-saga with Firebase auth context, TanStack Query, and Drizzle on SQLite~~ (done)
-3. Offline support: a queue of pending changes with two-way Firestore sync, and an MMKV-persisted query cache
-4. Swappable dictionary providers: Merriam-Webster as primary, dictionaryapi.dev as fallback, Datamuse suggestions, and lookups cached in SQLite
+3. ~~Offline support and sync~~ (skipped)
+4. ~~Free dictionary sources with fallback, autocomplete and spelling suggestions~~ (done)
