@@ -33,7 +33,7 @@ bun run ios       # expo run:ios
 bun run start     # starts Metro for an installed dev build
 ```
 
-`ios/` and `android/` are generated from `app.config.ts` by `bunx expo prebuild` and are git-ignored. Don't edit them by hand; change `app.config.ts` or add a config plugin instead. `bun run prebuild` regenerates them from scratch.
+`ios/` and `android/` are generated from `app.config.ts` by `bunx expo prebuild` and are git-ignored. Don't edit them by hand; change `app.config.ts` or add a config plugin instead. `bun run prebuild` regenerates both from scratch. It fails until `GoogleService-Info.plist` is added (see above); until then use `bun run prebuild:android`, which only regenerates `android/`. `bun run android` only prebuilds Android, so it works without the iOS file.
 
 ## Scripts
 

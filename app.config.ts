@@ -1,12 +1,13 @@
 import type {ConfigContext, ExpoConfig} from 'expo/config';
 
 // Native folders (ios/, android/) are generated from this file by
-// `npx expo prebuild`; don't edit them by hand.
+// `bunx expo prebuild`; don't edit them by hand.
 //
 // Firebase is initialised natively from these files. GoogleService-Info.plist
 // must be downloaded from the Firebase console (add an iOS app with bundle ID
-// com.wordleapp) before the first iOS build; Android works with the
-// google-services.json already in the repo.
+// com.wordleapp) before any iOS prebuild or build: without it, prebuilding
+// iOS fails. Until then use `bun run prebuild:android` / `bun run android`;
+// Android works with the google-services.json already in the repo.
 export default ({config}: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'WordleApp',
